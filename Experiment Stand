@@ -52,8 +52,21 @@ local MODES_LIST = {
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "StandBangProjectGui"
 screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
 screenGui.DisplayOrder = 20
 screenGui.Parent = parentUI
+
+-- // CONFIGURAÇÃO DE UISCALE SOLICITADA
+local UiScale = Instance.new("UIScale", screenGui)
+local function UpdateUIScale()
+    if not UserInputService.TouchEnabled then
+        UiScale.Scale = 1.9 -- 90% maior no PC
+    else
+        UiScale.Scale = 1.0 -- Tamanho padrão no mobile
+    end
+end
+UpdateUIScale()
+UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(UpdateUIScale)
 
 -- Botão Flutuante Externo (78x78)
 local toggleBtn = Instance.new("ImageButton")
@@ -189,7 +202,7 @@ playerScroll.BackgroundTransparency = 1
 playerScroll.BorderSizePixel = 0
 playerScroll.ScrollBarThickness = 3
 playerScroll.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
-playerScroll.Parent = playerContainer -- CORRIGIDO PARA APARECER NO CONTAINER CORRETO
+playerScroll.Parent = playerContainer
 
 local playerPadding = Instance.new("UIPadding")
 playerPadding.PaddingLeft = UDim.new(0, 6)
@@ -531,7 +544,7 @@ local function refreshPlayerList()
 			pBtn.TextSize = 10
 			pBtn.Font = Enum.Font.Arcade
 			pBtn.TextXAlignment = Enum.TextXAlignment.Left
-			pBtn.TextTruncate = Enum.TextTruncate.AtEnd -- Evita vazamento de nomes longos
+			pBtn.TextTruncate = Enum.TextTruncate.AtEnd
 			pBtn.ClipsDescendants = true
 			pBtn.Parent = playerScroll
 
