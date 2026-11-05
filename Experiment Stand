@@ -56,6 +56,11 @@ screenGui.IgnoreGuiInset = true
 screenGui.DisplayOrder = 20
 screenGui.Parent = parentUI
 
+-- [SPWN] Atributos de identificação persistente
+screenGui:SetAttribute("SPWN_ManagedScriptID", "StandBangScript")
+screenGui:SetAttribute("SPWN_ManagedScriptName", "Stand and Bang Project")
+screenGui:SetAttribute("SPWN_ManagedScriptCategory", "Stand and Bang Project")
+
 -- // CONFIGURAÇÃO DE UISCALE SOLICITADA
 local UiScale = Instance.new("UIScale", screenGui)
 local function UpdateUIScale()
@@ -68,9 +73,9 @@ end
 UpdateUIScale()
 UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(UpdateUIScale)
 
--- Botão Flutuante Externo (78x78)
+-- [SPWN] Botão flutuante renomeado para OpenToggleButton (o Manager atua nele)
 local toggleBtn = Instance.new("ImageButton")
-toggleBtn.Name = "OpenCloseToggle"
+toggleBtn.Name = "OpenToggleButton"
 toggleBtn.Size = UDim2.new(0, 78, 0, 78)
 toggleBtn.Position = UDim2.new(0.02, 0, 0.4, 0)
 toggleBtn.BackgroundTransparency = 1
@@ -583,3 +588,89 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 refreshPlayerList()
+
+--------------------------------------------------
+-- [SPWN] ADAPTADOR PERSISTENTE
+--------------------------------------------------
+task.spawn(function()
+    local scriptId = "StandBangScript"
+    local scriptConfig = {
+        Name = "Stand and Bang Project",
+        Category = "Stand and Bang Project",
+        GuiObject = screenGui,
+        OnDestroy = function()
+            -- [SPWN] Espelha closeBtn original (stopExecution + ScreenGui:Destroy):
+            -- CRÍTICO: sem isso, o player fica com:
+            --   - CanCollide = false (noclip eterno)
+            --   - PlatformStand = true (deitado/flutuando)
+            --   - Animação travada tocando
+            --   - Loops de teletransporte ativos (forceCFrame infinito)
+            activeMode = false
+            isLoopRunning = false
+
+            if actionConnection then
+                pcall(function() actionConnection:Disconnect() end)
+                actionConnection = nil
+            end
+            if noclipConnection then
+                pcall(function() noclipConnection:Disconnect() end)
+                noclipConnection = nil
+            end
+
+            if currentTrack then
+                pcall(function() currentTrack:Stop(0.1) end)
+                currentTrack = nil
+            end
+
+            local char = LocalPlayer.Character
+            if char then
+                for _, part in ipairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        pcall(function() part.CanCollide = true end)
+                    end
+                end
+
+                local hum = char:FindFirstChild("Humanoid")
+                if hum then
+                    pcall(function()
+                        hum.PlatformStand = false
+                        hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+                    end)
+                end
+            end
+
+            pcall(function() screenGui:Destroy() end)
+        end
+    }
+
+    -- Garante a persistência global na memória
+    _G.ScriptManagerQueue = _G.ScriptManagerQueue or {}
+    _G.RegisteredScriptDatabase = _G.RegisteredScriptDatabase or {}
+
+    -- [SPWN] Lê visibilidade persistida em vez de hardcoded true
+    local persistedVis = screenGui:GetAttribute("SPWN_ManagedVisibility")
+
+    _G.RegisteredScriptDatabase[scriptId] = {
+        Name = scriptConfig.Name,
+        Category = scriptConfig.Category,
+        GuiObject = scriptConfig.GuiObject,
+        IsVisible = (persistedVis == nil) and true or persistedVis,
+        OnDestroy = scriptConfig.OnDestroy
+    }
+
+    local exists = false
+    for _, item in ipairs(_G.ScriptManagerQueue) do
+        if item.id == scriptId then
+            exists = true
+            item.config = scriptConfig
+            break
+        end
+    end
+    if not exists then
+        table.insert(_G.ScriptManagerQueue, {id = scriptId, config = scriptConfig})
+    end
+
+    if _G.ScriptManager and type(_G.ScriptManager.RegisterScript) == "function" then
+        _G.ScriptManager.RegisterScript(scriptId, scriptConfig)
+    end
+end)
