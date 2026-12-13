@@ -19,7 +19,7 @@ local ASSET_SPAWN_ICON  = "rbxassetid://85337967115080"
 local ASSET_EMOTE_ICON  = "rbxassetid://112719236917302"
 local ASSET_TOGGLE_BTN  = "rbxassetid://91054103485261"
 
--- Modos de Ação (Com o novo FLING SIMPLE)
+-- Modos de Ação (Com FLING SIMPLE e Acima do Alvo)
 local MODES_LIST = {
 	{ 
 		Name = "Jojo Stand", 
@@ -43,6 +43,14 @@ local MODES_LIST = {
 		Name = "FLING SIMPLE",
 		Type = "FlingSimple",
 		Radius = 7
+	},
+	{
+		Name = "Acima do Alvo",
+		Type = "AboveTarget",
+		Id = "82555479370279",
+		HeightOffset = 40,
+		HoverRadius = 2.5,
+		HoverSpeed = 2.2
 	}
 }
 
@@ -294,7 +302,7 @@ toggleBtn.MouseButton1Click:Connect(function()
 end)
 
 ---------------------------------------------------------
--- 3. EXECUÇÃO DOS MODOS (COM SUPORTE A VEÍCULOS E FLING SIMPLE)
+-- 3. EXECUÇÃO DOS MODOS (COM SUPORTE A VEÍCULOS, FLING E ACIMA DO ALVO)
 ---------------------------------------------------------
 local selectedModeData = nil
 local selectedTargetPlayer = nil
@@ -304,7 +312,36 @@ local currentTrack = nil
 local actionConnection = nil
 local noclipConnection = nil
 local orbitAngle = 0
+local hoverPhase = 0
 local isLoopRunning = false
+
+local function getTargetHeadAnchor(targetChar)
+	if not targetChar then return nil end
+	return targetChar:FindFirstChild("Head")
+		or targetChar:FindFirstChild("HumanoidRootPart")
+		or targetChar:FindFirstChild("Torso")
+		or targetChar:FindFirstChild("UpperTorso")
+end
+
+local function computeAboveTargetCFrame(targetChar, modeData, phase)
+	local headAnchor = getTargetHeadAnchor(targetChar)
+	local targetHRP = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+	if not headAnchor then return nil end
+
+	local heightOffset = (modeData and modeData.HeightOffset) or 40
+	local hoverRadius = (modeData and modeData.HoverRadius) or 2.5
+	local headTopOffset = (headAnchor.Size.Y * 0.5)
+
+	local hoverX = math.cos(phase) * hoverRadius
+	local hoverZ = math.sin(phase) * hoverRadius
+	local hoverY = math.sin(phase * 1.5) * 0.6
+
+	local baseHeadTopPos = headAnchor.Position + Vector3.new(0, headTopOffset + heightOffset, 0)
+	local flightPos = baseHeadTopPos + Vector3.new(hoverX, hoverY, hoverZ)
+
+	local lookAnchor = (targetHRP and targetHRP.Position) or headAnchor.Position
+	return CFrame.lookAt(flightPos, lookAnchor)
+end
 
 local function stopExecution()
 	activeMode = false
@@ -374,6 +411,7 @@ local function startExecution()
 
 	activeMode = true
 	isLoopRunning = true
+	hoverPhase = 0
 	activateBtn.Text = "Disable"
 
 	local char = LocalPlayer.Character
@@ -405,7 +443,7 @@ local function startExecution()
 
 		if currentTrack then
 			currentTrack.Priority = Enum.AnimationPriority.Action4
-			if selectedModeData.Type == "BangBang" then
+			if selectedModeData.Type == "BangBang" or selectedModeData.Type == "AboveTarget" then
 				currentTrack.Looped = true
 			end
 			currentTrack:Play(0.05)
@@ -424,7 +462,7 @@ local function startExecution()
 	task.spawn(function()
 		local toggleFrame = false
 		while isLoopRunning and activeMode do
-			task.wait()
+			local dt = task.wait()
 
 			local targetChar = selectedTargetPlayer and selectedTargetPlayer.Character
 			if targetChar then
@@ -459,12 +497,20 @@ local function startExecution()
 						local targetPos = targetHRP.Position + Vector3.new(offsetX, math.sin(orbitAngle) * 2, offsetZ)
 						forceCFrame(CFrame.new(targetPos, targetHRP.Position))
 					end
+
+				-- ACIMA DO ALVO (Voo contínuo a 40 studs acima da cabeça do alvo)
+				elseif selectedModeData.Type == "AboveTarget" then
+					hoverPhase = hoverPhase + (dt or 0.016) * (selectedModeData.HoverSpeed or 2.2)
+					local aboveCF = computeAboveTargetCFrame(targetChar, selectedModeData, hoverPhase)
+					if aboveCF then
+						forceCFrame(aboveCF)
+					end
 				end
 			end
 		end
 	end)
 
-	actionConnection = RunService.RenderStepped:Connect(function()
+	actionConnection = RunService.RenderStepped:Connect(function(dt)
 		local targetChar = selectedTargetPlayer and selectedTargetPlayer.Character
 		if targetChar then
 			local targetHRP = targetChar:FindFirstChild("HumanoidRootPart")
@@ -478,6 +524,12 @@ local function startExecution()
 				forceCFrame(CFrame.new(targetTorso.Position + Vector3.new(offsetX, 0, offsetZ), targetTorso.Position))
 			elseif selectedModeData.Type == "BangBang" and targetHRP then
 				forceCFrame(targetHRP.CFrame * CFrame.new(0, 1.0, 2.2))
+			elseif selectedModeData.Type == "AboveTarget" then
+				hoverPhase = hoverPhase + (dt or 0.016) * (selectedModeData.HoverSpeed or 2.2)
+				local aboveCF = computeAboveTargetCFrame(targetChar, selectedModeData, hoverPhase)
+				if aboveCF then
+					forceCFrame(aboveCF)
+				end
 			end
 		end
 	end)
@@ -532,6 +584,11 @@ for _, modeData in ipairs(MODES_LIST) do
 		aStroke.Color = Color3.fromRGB(255, 255, 255)
 	end)
 end
+
+animScroll.CanvasSize = UDim2.new(0, 0, 0, animLayout.AbsoluteContentSize.Y + 10)
+animLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	animScroll.CanvasSize = UDim2.new(0, 0, 0, animLayout.AbsoluteContentSize.Y + 10)
+end)
 
 local function refreshPlayerList()
 	for _, child in ipairs(playerScroll:GetChildren()) do
