@@ -19,7 +19,7 @@ local ASSET_SPAWN_ICON  = "rbxassetid://85337967115080"
 local ASSET_EMOTE_ICON  = "rbxassetid://112719236917302"
 local ASSET_TOGGLE_BTN  = "rbxassetid://91054103485261"
 
--- Modos de Ação (Com FLING SIMPLE e Acima do Alvo)
+-- Modos de Ação (Com FLING SIMPLE e Acima do Alvo deslocado na lateral)
 local MODES_LIST = {
 	{ 
 		Name = "Jojo Stand", 
@@ -49,7 +49,8 @@ local MODES_LIST = {
 		Type = "AboveTarget",
 		Id = "82555479370279",
 		HeightOffset = 40,
-		HoverRadius = 2.5,
+		SideOffset = 5,
+		HoverRadius = 1.5,
 		HoverSpeed = 2.2
 	}
 }
@@ -329,14 +330,19 @@ local function computeAboveTargetCFrame(targetChar, modeData, phase)
 	if not headAnchor then return nil end
 
 	local heightOffset = (modeData and modeData.HeightOffset) or 40
-	local hoverRadius = (modeData and modeData.HoverRadius) or 2.5
+	local sideOffset = (modeData and modeData.SideOffset) or 5
+	local hoverRadius = (modeData and modeData.HoverRadius) or 1.5
 	local headTopOffset = (headAnchor.Size.Y * 0.5)
+
+	local refPart = targetHRP or headAnchor
+	local rightVec = refPart.CFrame.RightVector
+	local lateralOffset = rightVec * sideOffset
 
 	local hoverX = math.cos(phase) * hoverRadius
 	local hoverZ = math.sin(phase) * hoverRadius
-	local hoverY = math.sin(phase * 1.5) * 0.6
+	local hoverY = math.sin(phase * 1.5) * 0.5
 
-	local baseHeadTopPos = headAnchor.Position + Vector3.new(0, headTopOffset + heightOffset, 0)
+	local baseHeadTopPos = headAnchor.Position + Vector3.new(0, headTopOffset + heightOffset, 0) + lateralOffset
 	local flightPos = baseHeadTopPos + Vector3.new(hoverX, hoverY, hoverZ)
 
 	local lookAnchor = (targetHRP and targetHRP.Position) or headAnchor.Position
@@ -498,7 +504,7 @@ local function startExecution()
 						forceCFrame(CFrame.new(targetPos, targetHRP.Position))
 					end
 
-				-- ACIMA DO ALVO (Voo contínuo a 40 studs acima da cabeça do alvo)
+				-- ACIMA DO ALVO (Voo contínuo a 40 studs acima e 5 studs na lateral da cabeça do alvo)
 				elseif selectedModeData.Type == "AboveTarget" then
 					hoverPhase = hoverPhase + (dt or 0.016) * (selectedModeData.HoverSpeed or 2.2)
 					local aboveCF = computeAboveTargetCFrame(targetChar, selectedModeData, hoverPhase)
