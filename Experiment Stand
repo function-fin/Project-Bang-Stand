@@ -19,7 +19,7 @@ local ASSET_SPAWN_ICON  = "rbxassetid://85337967115080"
 local ASSET_EMOTE_ICON  = "rbxassetid://112719236917302"
 local ASSET_TOGGLE_BTN  = "rbxassetid://91054103485261"
 
--- Modos de Ação (Com FLING SIMPLE e Acima do Alvo deslocado na lateral)
+-- Modos de Ação (Com FLING SIMPLE e Acima do Alvo com 15 studs na lateral)
 local MODES_LIST = {
 	{ 
 		Name = "Jojo Stand", 
@@ -49,7 +49,7 @@ local MODES_LIST = {
 		Type = "AboveTarget",
 		Id = "82555479370279",
 		HeightOffset = 40,
-		SideOffset = 5,
+		SideOffset = 15,
 		HoverRadius = 1.5,
 		HoverSpeed = 2.2
 	}
@@ -330,7 +330,7 @@ local function computeAboveTargetCFrame(targetChar, modeData, phase)
 	if not headAnchor then return nil end
 
 	local heightOffset = (modeData and modeData.HeightOffset) or 40
-	local sideOffset = (modeData and modeData.SideOffset) or 5
+	local sideOffset = (modeData and modeData.SideOffset) or 15
 	local hoverRadius = (modeData and modeData.HoverRadius) or 1.5
 	local headTopOffset = (headAnchor.Size.Y * 0.5)
 
@@ -504,7 +504,7 @@ local function startExecution()
 						forceCFrame(CFrame.new(targetPos, targetHRP.Position))
 					end
 
-				-- ACIMA DO ALVO (Voo contínuo a 40 studs acima e 5 studs na lateral da cabeça do alvo)
+				-- ACIMA DO ALVO (Voo contínuo a 40 studs acima e 15 studs na lateral da cabeça do alvo)
 				elseif selectedModeData.Type == "AboveTarget" then
 					hoverPhase = hoverPhase + (dt or 0.016) * (selectedModeData.HoverSpeed or 2.2)
 					local aboveCF = computeAboveTargetCFrame(targetChar, selectedModeData, hoverPhase)
